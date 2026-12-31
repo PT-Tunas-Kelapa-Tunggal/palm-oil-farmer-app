@@ -155,6 +155,10 @@ struct DashboardViewModelTests {
         #expect(dependencies.gardenStore.addDraft(location))
         await dependencies.dashboardViewModel.refresh()
         #expect(dependencies.dashboardViewModel.viewState(showsFilter: true).items.count == 2)
+        let network = dependencies.dashboardViewModel.networkMonitor
+        let initial = network.mockConnectionStatus
+        network.mockConnectionStatus = true
+        defer { network.mockConnectionStatus = initial }
         dependencies.dashboardViewModel.selectGarden(mapper.map(remote))
         #expect(dependencies.coordinator.path == [.gardenProfile(remote.id)])
         dependencies.coordinator.path = []
@@ -170,7 +174,7 @@ struct DashboardViewModelTests {
     @Test func selectGardenShowsNoConnectionSheetOnlyWhenStatusNotFinishedAndOffline() {
         var openedIDs: [UUID] = []
         let monitor = NetworkMonitor()
-        monitor.isMockDisconnected = true
+        monitor.mockConnectionStatus = false
 
         let inReviewGarden = mapper.map(garden(status: .inReview))
         let completedGarden = mapper.map(garden(status: .completed))
@@ -205,7 +209,7 @@ struct DashboardViewModelTests {
         #expect(openedIDs == [completedGarden.id, draftGarden.id])
 
         // 4. In-review garden + online -> opens normally
-        monitor.isMockDisconnected = false
+        monitor.mockConnectionStatus = true
         viewModel.selectGarden(inReviewGarden)
         #expect(viewModel.showsNoConnectionSheet == false)
         #expect(openedIDs == [completedGarden.id, draftGarden.id, inReviewGarden.id])

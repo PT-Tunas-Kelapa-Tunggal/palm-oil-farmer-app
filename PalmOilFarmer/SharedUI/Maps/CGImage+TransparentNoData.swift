@@ -4,7 +4,7 @@ import Foundation
 extension CGImage {
     /// Makes near-black orthomosaic no-data pixels transparent while keeping
     /// dark satellite imagery intact with a narrow, feathered transition.
-    func removingBlackNoData(threshold: UInt8 = 8, featherEnd: UInt8 = 36) -> CGImage? {
+    nonisolated func removingBlackNoData(threshold: UInt8 = 8, featherEnd: UInt8 = 36) -> CGImage? {
         let pixelSize = 4
         let bytesPerRow = width * pixelSize
         var pixels = [UInt8](repeating: 0, count: bytesPerRow * height)

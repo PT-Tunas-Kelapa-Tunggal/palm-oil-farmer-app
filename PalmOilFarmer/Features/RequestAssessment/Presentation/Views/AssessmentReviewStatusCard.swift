@@ -11,6 +11,7 @@ struct AssessmentReviewStatusCard: View {
     enum Status {
         case inReview(contactName: String)
         case results(AssessmentResultsViewModel.State)
+        case demo
         case finished(completedAt: Date?, byteCount: Int64?)
 
         var phase: Phase {
@@ -19,7 +20,7 @@ struct AssessmentReviewStatusCard: View {
             case .results(.ready): .ready
             case .results(.downloading): .downloading
             case .results(.downloaded): .downloaded
-            case .finished: .downloaded
+            case .finished, .demo: .downloaded
             }
         }
     }
@@ -53,7 +54,7 @@ struct AssessmentReviewStatusCard: View {
             .transition(.opacity)
 
             switch status {
-            case .inReview:
+            case .inReview, .demo:
                 EmptyView()
             case .results(.ready):
                 metadata(prefix: "Selesai", date: completedAt, bytes: expectedByteCount)
@@ -140,6 +141,8 @@ struct AssessmentReviewStatusCard: View {
 
     private var description: LocalizedStringKey {
         switch status {
+        case .demo:
+            "Ini kebun demo. Peta, riwayat, dan rekomendasi pupuk hanya contoh untuk mencoba aplikasi."
         case .inReview(let contactName):
             "Petugas akan menghubungi \(contactName) dalam 1 hari kerja untuk menentukan jadwal kunjungan ke kebun."
         case .results(.ready):

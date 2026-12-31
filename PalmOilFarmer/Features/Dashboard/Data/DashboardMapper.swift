@@ -5,13 +5,14 @@ import Foundation
 /// that knows `Garden` and `GardenDraft`.
 struct DashboardMapper {
     func map(_ garden: Garden) -> DashboardGarden {
-        DashboardGarden(
+        let metrics = GardenDisplayMetrics(boundary: garden.boundary)
+        return DashboardGarden(
             id: garden.id,
             name: garden.name,
             soilType: garden.soilType.rawValue,
             plantingYear: String(garden.plantingYear),
-            area: garden.boundary.areaHectares.formatted(.number.precision(.fractionLength(0...1))) + " ha",
-            perimeter: garden.boundary.perimeterMeters.formatted(.number.precision(.fractionLength(0))) + " m",
+            area: metrics.area,
+            perimeter: metrics.perimeter,
             boundary: garden.boundary.points.map { DashboardCoordinate(latitude: $0.latitude, longitude: $0.longitude) },
             stage: stage(of: garden),
             visitDate: garden.review?.visitDate,

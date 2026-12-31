@@ -29,6 +29,7 @@ struct GardenProfileContentView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var assessmentStatus: AssessmentReviewStatusCard.Status? {
+        if garden.isDemo { return .demo }
         if let assessmentResultsState { return .results(assessmentResultsState) }
         if currentReviewStatus == .completed {
             return .finished(completedAt: assessmentCompletedAt, byteCount: assessmentResultByteCount)
@@ -153,14 +154,18 @@ struct GardenProfileContentView: View {
                     Text(garden.locationName).font(.subheadline).foregroundStyle(.white.opacity(0.7))
                 }
                 .frame(maxWidth: .infinity)
-                Menu {
-                    Button("Ubah data kebun", systemImage: "pencil", action: onEditGarden)
-                    if let onDelete { Button("Hapus kebun", systemImage: "trash", role: .destructive, action: onDelete).tint(KropsTheme.statusCritical) }
-                } label: {
-                    Image(systemName: "ellipsis").font(.title2).foregroundStyle(KropsTheme.labelPrimary).frame(width: 44, height: 44)
+                if garden.isDemo {
+                    Color.clear.frame(width: 44, height: 44)
+                } else {
+                    Menu {
+                        Button("Ubah data kebun", systemImage: "pencil", action: onEditGarden)
+                        if let onDelete { Button("Hapus kebun", systemImage: "trash", role: .destructive, action: onDelete).tint(KropsTheme.statusCritical) }
+                    } label: {
+                        Image(systemName: "ellipsis").font(.title2).foregroundStyle(KropsTheme.labelPrimary).frame(width: 44, height: 44)
+                    }
+                    .buttonStyle(.plain).glassEffect(.regular.interactive(), in: Circle())
+                    .accessibilityLabel("Pilihan kebun")
                 }
-                .buttonStyle(.plain).glassEffect(.regular.interactive(), in: Circle())
-                .accessibilityLabel("Pilihan kebun")
             }
             .foregroundStyle(.white)
             .padding(.horizontal, 16).padding(.top, topInset)
@@ -195,8 +200,10 @@ struct GardenProfileContentView: View {
         // because a destructive role only colours the text, while the icon follows the tint.
         .tint(KropsTheme.labelPrimary)
         .contextMenu {
-            Button("Ubah data kebun", systemImage: "pencil", action: onEditGarden)
-            if let onDelete { Button("Hapus kebun", systemImage: "trash", role: .destructive, action: onDelete).tint(KropsTheme.statusCritical) }
+            if !garden.isDemo {
+                Button("Ubah data kebun", systemImage: "pencil", action: onEditGarden)
+                if let onDelete { Button("Hapus kebun", systemImage: "trash", role: .destructive, action: onDelete).tint(KropsTheme.statusCritical) }
+            }
         }
     }
 
@@ -204,7 +211,9 @@ struct GardenProfileContentView: View {
     /// (Sketch "Profil Kebun / Detail Kebun / Profile Saved"); the section header stays outside it.
     private var dataSection: some View {
         VStack(spacing: 8) {
-            GardenProfileSectionHeader(title: "Data Kebun", message: "Data yang Anda isi dan menjadi dasar hasil peninjauan.")
+            GardenProfileSectionHeader(title: "Data Kebun", message: garden.isDemo
+                ? "Contoh identitas dan riwayat kebun."
+                : "Data yang Anda isi dan menjadi dasar hasil peninjauan.")
                 .padding(.top, 8)
             VStack(spacing: 0) {
                 if profileJustSaved {

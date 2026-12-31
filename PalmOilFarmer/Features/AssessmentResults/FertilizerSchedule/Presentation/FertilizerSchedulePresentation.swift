@@ -151,7 +151,8 @@ extension FertilizerSchedulePresentation {
     }
 
     static func gapLength(_ gap: FertilizerGap) -> String {
-        gap.isFixed ? "\(gap.minDays) hari" : "\(gap.minDays)–\(gap.maxDays) hari"
+        guard let maximum = gap.maxDays else { return "minimal \(gap.minDays) hari" }
+        return gap.isFixed ? "\(gap.minDays) hari" : "\(gap.minDays)–\(maximum) hari"
     }
 }
 

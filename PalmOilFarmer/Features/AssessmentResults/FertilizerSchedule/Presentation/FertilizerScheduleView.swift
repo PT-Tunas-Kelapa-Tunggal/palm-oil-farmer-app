@@ -1,9 +1,10 @@
 import SwiftUI
 
 struct FertilizerScheduleView: View {
-    @Bindable var viewModel: FertilizerScheduleViewModel
+    @State var viewModel: FertilizerScheduleViewModel
     var mapRepository: any FertilizingMapRepositoryProtocol = DummyFertilizingMapRepository()
     var garden: Garden?
+    @State private var pendingStep: UUID?
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -29,9 +30,19 @@ struct FertilizerScheduleView: View {
                     FertilizerExampleScreen()
                 }
             }
-            .sheet(item: presentedSheet) { sheet in
-                FertilizerPeriodSheet(sheet: sheet, onClose: viewModel.closePeriod, onSelectStep: viewModel.selectStep)
+            .sheet(item: presentedSheet, onDismiss: openPendingStep) { sheet in
+                FertilizerPeriodSheet(sheet: sheet, onClose: viewModel.closePeriod) { id in
+                    pendingStep = id
+                    viewModel.closePeriod()
+                }
             }
+    }
+
+    // Let the sheet finish dismissing before pushing the dose map on the navigation stack.
+    private func openPendingStep() {
+        guard let id = pendingStep else { return }
+        pendingStep = nil
+        viewModel.selectStep(id)
     }
 
     private var presentedSheet: Binding<FertilizerSchedulePresentation.PeriodSheet?> {
@@ -68,6 +79,13 @@ struct FertilizerScheduleView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: KropsTheme.Spacing.section) {
                 header(presentation.subtitle)
+                if garden?.isDemo == true {
+                    Label("Dosis dolomit dan urea pada jadwal berbeda dari analisis zona. Gunakan data ini hanya untuk mencoba aplikasi.",
+                          systemImage: "info.circle")
+                        .font(.footnote)
+                        .foregroundStyle(.white)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
 
                 if presentation.isEmpty {
                     Text("Belum ada jadwal pemupukan")

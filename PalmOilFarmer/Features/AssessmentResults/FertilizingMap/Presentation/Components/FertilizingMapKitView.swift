@@ -11,6 +11,7 @@ struct FertilizingMapKitView: UIViewRepresentable {
     let zones: [FertilizingZoneDetail]
     let mode: AreaDivisionMode
     let hidesZoneLabels: Bool
+    var showsUserLocation = true
     let wholeFarmDoseText: String
     let selectedZone: FertilizingZoneDetail?
     let onSelectZone: (FertilizingZoneDetail) -> Void
@@ -24,11 +25,11 @@ struct FertilizingMapKitView: UIViewRepresentable {
         map.isRotateEnabled = true
         map.isPitchEnabled = true
         map.isZoomEnabled = true
-        map.showsUserLocation = true
+        map.showsUserLocation = showsUserLocation
         let zoneTap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleMapTap(_:)))
         zoneTap.cancelsTouchesInView = false
         map.addGestureRecognizer(zoneTap)
-        context.coordinator.requestLocationAuthorization()
+        if showsUserLocation { context.coordinator.requestLocationAuthorization() }
         context.coordinator.update(map, data: data, zones: zones, mode: mode,
                                    hidesZoneLabels: hidesZoneLabels,
                                    wholeFarmDoseText: wholeFarmDoseText,
@@ -47,7 +48,7 @@ struct FertilizingMapKitView: UIViewRepresentable {
 
     @MainActor
     final class Coordinator: NSObject, MKMapViewDelegate {
-        private let locationManager = CLLocationManager()
+        private lazy var locationManager = CLLocationManager()
         private var lastData: FarmOrthomosaicMapData?
         private var lastZones: [FertilizingZoneDetail] = []
         private var lastMode: AreaDivisionMode?

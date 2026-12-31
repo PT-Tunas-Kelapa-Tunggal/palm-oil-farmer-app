@@ -12,6 +12,7 @@ final class GardenStore: GardenDataSource {
     private(set) var drafts: [GardenDraft] = []
     var errorMessage: String?
     var isLoading = false
+    private(set) var remoteLoadFailed = false
 
     private let draftRepository: any GardenDraftRepository
     private let repository: any FarmerReviewRepository
@@ -41,16 +42,19 @@ final class GardenStore: GardenDataSource {
         }
     }
 
-    /// Fetches all submitted gardens from CloudKit Public Database for the active container environment.
-    /// CloudKit natively restricts the returned records to those created by the current farmer (_creator ACL).
+    /// Fetches submitted gardens belonging to the active farmer.
     func refreshRemote() async {
         isLoading = true
+        remoteLoadFailed = false
         defer { isLoading = false }
         do {
             let requests = try await repository.fetchMyRequests()
             submittedGardens = requests.map { Garden(reviewRequest: $0) }
             combineGardens()
         } catch {
+            remoteLoadFailed = true
+            // An empty dashboard shows an inline retry hint so the local example stays usable.
+            guard !gardens.isEmpty || !drafts.isEmpty else { return }
             errorMessage = "Data kebun dari iCloud belum dapat dimuat: \(error.localizedDescription)"
         }
     }

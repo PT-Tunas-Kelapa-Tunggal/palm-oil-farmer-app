@@ -25,6 +25,15 @@ struct ContentView: View {
         @Bindable var coordinator = coordinator
         NavigationStack(path: $coordinator.path) {
             DashboardView(viewModel: dashboardViewModel)
+                .safeAreaInset(edge: .bottom) {
+                    if store.remoteLoadFailed && store.gardens.isEmpty && store.drafts.isEmpty {
+                        Text("Kebun dari iCloud belum termuat. Tarik ke bawah untuk mencoba lagi.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                            .padding()
+                    }
+                }
                 .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(for: AppRoute.self) { route in
                     destination(for: route)
@@ -45,7 +54,7 @@ struct ContentView: View {
         .fullScreenCover(item: $coordinator.mappingLocation, onDismiss: coordinator.mappingDidDismiss) { location in
             GardenBoundaryView(viewModel: mappingFactory.makeViewModel(location: location, onFinish: coordinator.mappingFinished))
         }
-        .alert("Data kebunn", isPresented: Binding(
+        .alert("Data kebun", isPresented: Binding(
             get: { store.errorMessage != nil && coordinator.mappingLocation == nil },
             set: { if !$0 { store.errorMessage = nil } }
         )) {
@@ -55,11 +64,16 @@ struct ContentView: View {
         }
     }
 
+    // A remote refresh can replace the dashboard example while its profile is still open.
+    private func displayGarden(_ id: UUID) -> Garden? {
+        id == DemoGarden.id ? DemoGarden.garden : store.gardens.first { $0.id == id }
+    }
+
     @ViewBuilder
     private func destination(for route: AppRoute) -> some View {
         switch route {
         case .gardenProfile(let id):
-            if let garden = store.gardens.first(where: { $0.id == id }) {
+            if let garden = displayGarden(id) {
                 GardenProfileScreen(
                     viewModel: profileFactory.makeViewModel(garden: garden),
                     onOpenRequestAssessment: {
@@ -79,7 +93,7 @@ struct ContentView: View {
                 ContentUnavailableView("Kebun Tidak Ditemukan", systemImage: "leaf.fill")
             }
         case .gardenHistory(let id):
-            if let garden = store.gardens.first(where: { $0.id == id }) {
+            if let garden = displayGarden(id) {
                 GardenHistoryDestination(
                     garden: garden,
                     onBack: { coordinator.pop() },
@@ -105,20 +119,21 @@ struct ContentView: View {
                 ContentUnavailableView("Kebun Tidak Ditemukan", systemImage: "leaf.fill")
             }
         case .resultOverview(let gardenId):
+            let garden = UUID(uuidString: gardenId).flatMap(displayGarden)
             ResultOverviewView(
                 viewModel: ResultOverviewViewModel(
-                    repository: CloudKitResultOverviewRepository(
+                    repository: gardenId == DemoGarden.id.uuidString ? DemoAssessmentRepository.shared : CloudKitResultOverviewRepository(
                         containerIdentifier: AppConfiguration.cloudKitContainerIdentifier
                     ),
-                    farmGreenIndexRepository: CloudKitFarmGreenIndexRepository(
+                    farmGreenIndexRepository: gardenId == DemoGarden.id.uuidString ? DemoAssessmentRepository.shared : CloudKitFarmGreenIndexRepository(
                         containerIdentifier: AppConfiguration.cloudKitContainerIdentifier,
                         loadsOrthomosaicImage: true
                     ),
                     gardenId: gardenId,
-                    gardenName: store.gardens.first(where: { $0.id.uuidString == gardenId })?.name,
-                    locationName: store.gardens.first(where: { $0.id.uuidString == gardenId })?.locationName
+                    gardenName: garden?.name,
+                    locationName: garden?.locationName
                 ),
-                gardenBoundaryCoordinates: store.gardens.first(where: { $0.id.uuidString == gardenId })?
+                gardenBoundaryCoordinates: garden?
                     .boundary.points.map { FarmMapCoordinate(latitude: $0.latitude, longitude: $0.longitude) } ?? [],
                 onBack: {
                     coordinator.pop()
@@ -137,7 +152,7 @@ struct ContentView: View {
                     coordinator.openFertilizerEstimation(gardenId: gardenId)
                 },
                 onOpenGardenIdentity: {
-                    identityGarden = store.gardens.first(where: { $0.id.uuidString == gardenId })
+                    identityGarden = garden
                 },
                 onOpenGardenLogs: {
                     guard let id = UUID(uuidString: gardenId) else { return }
@@ -158,14 +173,14 @@ struct ContentView: View {
                 FertilizerScheduleView(
                     viewModel: FertilizerScheduleViewModel(
                         gardenID: gardenID,
-                        repository: CloudKitFertilizerScheduleRepository(
+                        repository: gardenID == DemoGarden.id ? DemoAssessmentRepository.shared : CloudKitFertilizerScheduleRepository(
                             containerIdentifier: AppConfiguration.cloudKitContainerIdentifier
                         )
                     ),
-                    mapRepository: CloudKitFertilizingMapRepository(
+                    mapRepository: gardenID == DemoGarden.id ? DemoAssessmentRepository.shared : CloudKitFertilizingMapRepository(
                         containerIdentifier: AppConfiguration.cloudKitContainerIdentifier
                     ),
-                    garden: store.gardens.first(where: { $0.id == gardenID })
+                    garden: displayGarden(gardenID)
                 )
                 .navigationTransition(.zoom(sourceID: gardenId, in: fertilizerScheduleTransition))
             } else {
@@ -174,7 +189,7 @@ struct ContentView: View {
         case .nutrientCondition(let gardenId):
             NutrientConditionView(
                 viewModel: NutrientConditionViewModel(
-                    repository: CloudKitNutrientConditionRepository(
+                    repository: gardenId == DemoGarden.id.uuidString ? DemoAssessmentRepository.shared : CloudKitNutrientConditionRepository(
                         containerIdentifier: AppConfiguration.cloudKitContainerIdentifier
                     ),
                     gardenId: gardenId
@@ -190,7 +205,7 @@ struct ContentView: View {
             FarmGreenIndexView(
                 viewModel: FarmGreenIndexViewModel(
                     gardenId: gardenId,
-                    repository: CloudKitFarmGreenIndexRepository(
+                    repository: gardenId == DemoGarden.id.uuidString ? DemoAssessmentRepository.shared : CloudKitFarmGreenIndexRepository(
                         containerIdentifier: AppConfiguration.cloudKitContainerIdentifier,
                         loadsOrthomosaicImage: true
                     )
@@ -202,7 +217,7 @@ struct ContentView: View {
         case .fertilizerEstimation(let gardenId):
             FertilizerEstimationView(
                 viewModel: FertilizerEstimationViewModel(
-                    repository: CloudKitFertilizerEstimationRepository(
+                    repository: gardenId == DemoGarden.id.uuidString ? DemoAssessmentRepository.shared : CloudKitFertilizerEstimationRepository(
                         containerIdentifier: AppConfiguration.cloudKitContainerIdentifier
                     ),
                     gardenId: gardenId

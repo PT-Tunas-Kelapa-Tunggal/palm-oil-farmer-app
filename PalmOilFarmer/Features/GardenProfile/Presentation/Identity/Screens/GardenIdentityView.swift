@@ -23,7 +23,7 @@ struct GardenIdentityView: View {
                               contentInsets: EdgeInsets(top: 20, leading: 20, bottom: 20, trailing: 20))
                     .frame(height: 180)
                     .clipShape(RoundedRectangle(cornerRadius: 20))
-                section("Lokasi", message: "Titik tengah kebun yang Anda tandai.") {
+                section("Lokasi", message: garden.isDemo ? "Titik tengah dari koordinat batas kebun." : "Titik tengah kebun yang Anda tandai.") {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Wilayah").font(.subheadline).foregroundStyle(KropsTheme.labelSecondary)
                         Text(garden.locationName).font(.headline)
@@ -41,7 +41,7 @@ struct GardenIdentityView: View {
                     Divider()
                     row("Titik batas", value: "\(garden.boundary.points.count) titik")
                 }
-                section("Tanaman dan Tanah", message: "Data yang Anda isi saat mendaftarkan kebun.") {
+                section("Tanaman dan Tanah", message: garden.isDemo ? "Tahun tanam dari umur pohon. Jenis tanah mengikuti contoh kebun." : "Data yang Anda isi saat mendaftarkan kebun.") {
                     row("Tahun tanam", value: plantingText)
                     Divider()
                     row("Jenis tanah", value: garden.soilType.rawValue)

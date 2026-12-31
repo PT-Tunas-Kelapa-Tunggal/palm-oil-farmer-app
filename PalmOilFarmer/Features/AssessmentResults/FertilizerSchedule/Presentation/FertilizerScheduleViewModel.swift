@@ -67,32 +67,22 @@ final class FertilizerScheduleViewModel {
 
     func selectStep(_ id: UUID) {
         presentedPeriodID = nil
-        var stepName = "Dolomit"
-        var isInPeriod = true
-        if case .loaded(let presentation) = state {
-            for sheet in presentation.sheets.values {
-                for row in sheet.rows {
-                    if case .step(let step) = row, step.id == id {
-                        stepName = step.name
-                        break
-                    }
-                }
+        guard case .loaded(let presentation) = state else { return }
+        func name(in rows: [FertilizerSchedulePresentation.TimelineRow]) -> String? {
+            for row in rows {
+                if case .step(let step) = row, step.id == id { return step.name }
             }
-            if let hero = presentation.hero {
-                switch hero {
-                case .active(_, _, _, let rows):
-                    for row in rows {
-                        if case .step(let step) = row, step.id == id {
-                            stepName = step.name
-                            isInPeriod = true
-                            break
-                        }
-                    }
-                case .upcoming:
-                    isInPeriod = false
-                }
+            return nil
+        }
+        if case .active(_, _, _, let rows) = presentation.hero, let product = name(in: rows) {
+            destination = .fertilizingMap(gardenID: gardenID, fertilizerName: product, isInPeriod: true)
+            return
+        }
+        for sheet in presentation.sheets.values {
+            if let product = name(in: sheet.rows) {
+                destination = .fertilizingMap(gardenID: gardenID, fertilizerName: product, isInPeriod: false)
+                return
             }
         }
-        destination = .fertilizingMap(gardenID: gardenID, fertilizerName: stepName, isInPeriod: isInPeriod)
     }
 }

@@ -62,6 +62,7 @@ public final class FarmGreenIndexViewModel {
     }
 
     public func selectCategory(_ category: TreeConditionCategory) {
+        selectedAreaDivision = .perPohon
         sheetState = .detail(category)
     }
 

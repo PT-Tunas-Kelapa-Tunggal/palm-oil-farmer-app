@@ -41,6 +41,12 @@ final class CloudKitNutrientConditionRepository: NutrientConditionRepositoryProt
         }
         guard !comparisons.isEmpty else { throw CloudKitAssessmentDataError.missingField("perbandingan unsur hara") }
 
+        return try Self.makeOverview(gardenId: gardenId, comparisons: comparisons)
+    }
+
+    static func makeOverview(
+        gardenId: String, comparisons: [FarmNutrientComparisonStatusItem]
+    ) throws -> NutrientConditionOverview {
         let definitions: [(ContractNutrientType, String, String)] = [
             (.nitrogen, "nitrogen", "N"),
             (.phosphorus, "fosfor", "P"),
@@ -231,6 +237,16 @@ final class CloudKitResultOverviewRepository: ResultOverviewRepositoryProtocol, 
         let schedule = try await scheduleRepository.fetchSchedule(gardenID: gardenUUID)
         let nutrient = try await nutrientRepository.fetchNutrientCondition(for: gardenId)
         let estimation = try await estimationRepository.fetchEstimation(for: gardenId)
+        return Self.makeOverview(
+            gardenId: gardenId, gardenName: reader.farmName().or("Kebun"), locationName: reader.farmAddress().or(""),
+            schedule: schedule, nutrient: nutrient, estimation: estimation
+        )
+    }
+
+    static func makeOverview(
+        gardenId: String, gardenName: String, locationName: String,
+        schedule: FertilizerSchedule, nutrient: NutrientConditionOverview, estimation: FertilizerEstimationOverview
+    ) -> ResultOverviewItem {
         let month = DateFormatter()
         month.locale = Locale(identifier: "id_ID")
         month.dateFormat = "MMM"
@@ -246,7 +262,7 @@ final class CloudKitResultOverviewRepository: ResultOverviewRepositoryProtocol, 
                 status: item.status == .deficient ? .kurang : item.status == .excess ? .berlebih : .cukup)
         }
         return ResultOverviewItem(
-            id: gardenId, gardenName: reader.farmName().or("Kebun"), locationName: reader.farmAddress().or(""),
+            id: gardenId, gardenName: gardenName, locationName: locationName,
             recommendationSubtitle: "\(periods.count) kali pemupukan berdasarkan jadwal tersimpan", periods: periods,
             nutrientStatusTitle: low == 0 && high == 0 ? "Seimbang" : "Belum Seimbang",
             nutrientStatusSummary: "Hasil dari praktik pemupukan Anda sebelumnya: \(low) hara kurang dan \(high) berlebih",

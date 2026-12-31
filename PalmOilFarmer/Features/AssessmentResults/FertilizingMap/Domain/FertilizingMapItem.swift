@@ -91,6 +91,10 @@ public struct FertilizingMapItem: Sendable {
         zones.count
     }
 
+    var hasZoneSpecificDoses: Bool {
+        selectedFertilizer.defaultDivision == .perZona && zones.filter { $0.doseKg > 0 }.count > 1
+    }
+
     public init(
         id: UUID = UUID(),
         gardenId: String,

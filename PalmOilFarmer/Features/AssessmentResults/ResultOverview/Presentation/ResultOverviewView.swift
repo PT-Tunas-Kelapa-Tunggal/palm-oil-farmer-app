@@ -100,6 +100,7 @@ public struct ResultOverviewView: View {
                         FarmGreennessSummaryCardView(
                             title: "Hasil Pemantauan Drone",
                             greenness: overview.greenness,
+                            showsDemoPhoto: overview.id == DemoGarden.id.uuidString,
                             onTap: onOpenFarmGreenness
                         )
 

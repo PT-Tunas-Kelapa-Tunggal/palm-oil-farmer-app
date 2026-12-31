@@ -4,7 +4,7 @@ import SwiftUI
 enum SpreaderModePanelState: Equatable {
     case notConnected, searching, found, ready, dispensing, disconnected
 
-    init(_ spreader: SpreaderBLEManager) {
+    init(_ spreader: any SpreaderSession) {
         switch spreader.connection {
         case .ready:
             self = spreader.isRunning ? .dispensing : .ready
@@ -23,7 +23,7 @@ enum SpreaderModePanelState: Equatable {
 
 /// Bottom panel: device row, zone and dose, then the state-specific action.
 struct SpreaderModePanel: View {
-    let spreader: SpreaderBLEManager
+    let spreader: any SpreaderSession
     let zoneID: Int?
     let zoneName: String?
     let plan: SpreaderZonePlan?
@@ -83,6 +83,7 @@ struct SpreaderModePanel: View {
     }
 
     private var deviceSubtitle: String {
+        if spreader.isDemo { return "Simulasi kebun demo tanpa alat fisik" }
         switch state {
         case .notConnected:
             return spreader.message ?? "Pastikan alat menyala dan dekat dengan iPhone"
@@ -119,7 +120,8 @@ struct SpreaderModePanel: View {
     private var main: some View {
         switch state {
         case .notConnected:
-            RoundActionButton(kind: .light(title: "Hubungkan Alat", hint: "Cari alat lewat Bluetooth", slashed: false)) {
+            let hint = spreader.isDemo ? "Simulasi Bluetooth" : "Cari alat lewat Bluetooth"
+            RoundActionButton(kind: .light(title: "Hubungkan Alat", hint: hint, slashed: false)) {
                 spreader.startScan()
             }
         case .searching:
@@ -128,7 +130,8 @@ struct SpreaderModePanel: View {
             DeviceList(spreader: spreader)
         case .ready:
             RoundActionButton(kind: .dispense, action: onDispense)
-                .disabled(zoneID == nil || (plan?.litersPerTree ?? 0) <= 0)
+                .disabled(zoneID == nil || (plan?.litersPerTree ?? 0) <= 0 ||
+                          (spreader.isDemo && fertilizedTrees >= (plan?.treeCount ?? 0)))
         case .dispensing:
             RoundActionButton(kind: .dispensing(progress: spreader.run?.progress(at: now) ?? 0)) {
                 spreader.stop()
@@ -146,7 +149,7 @@ struct SpreaderModePanel: View {
         case .notConnected:
             VStack(spacing: 2) {
                 Text("Alat belum terhubung").font(.subheadline.weight(.semibold))
-                Text("Nyalakan alat pemupuk di dekat Anda")
+                Text(spreader.isDemo ? "Pilih KROPS Demo untuk mencoba" : "Nyalakan alat pemupuk di dekat Anda")
                     .font(.footnote).foregroundStyle(SpreaderPalette.inkSecondary)
             }
             .multilineTextAlignment(.center)
@@ -320,7 +323,7 @@ private struct SearchingCard: View {
 // MARK: - Device list (Found)
 
 private struct DeviceList: View {
-    let spreader: SpreaderBLEManager
+    let spreader: any SpreaderSession
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {

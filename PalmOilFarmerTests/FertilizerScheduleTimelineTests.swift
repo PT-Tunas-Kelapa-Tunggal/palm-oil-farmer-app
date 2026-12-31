@@ -202,7 +202,21 @@ struct FertilizerSchedulePresentationTests {
         #expect(model.presentedPeriod?.title == "Pemupukan 3")
         model.selectStep(Fixture.ID.npk3)
         #expect(model.presentedPeriodID == nil)
-        #expect(model.destination == .exampleScreen(stepID: Fixture.ID.npk3))
+        #expect(model.destination == .fertilizingMap(
+            gardenID: Fixture.ID.garden, fertilizerName: "NPK 15-15-15", isInPeriod: false
+        ))
+    }
+
+    @Test func selectingAnActiveStepOpensItsFertilizerMap() async {
+        let model = FertilizerScheduleViewModel(
+            gardenID: Fixture.ID.garden, repository: StubFertilizerScheduleRepository(),
+            now: { Fixture.date(2027, 1, 5) }, calendar: Fixture.calendar
+        )
+        await model.load()
+        model.selectStep(Fixture.ID.dolomit1)
+        #expect(model.destination == .fertilizingMap(
+            gardenID: Fixture.ID.garden, fertilizerName: "Dolomit", isInPeriod: true
+        ))
     }
 
     @Test func viewModelReportsLoadFailure() async {

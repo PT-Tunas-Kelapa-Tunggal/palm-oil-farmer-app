@@ -29,7 +29,8 @@ public struct FertilizerStep: Identifiable, Equatable, Sendable {
 /// A fixed gap has `minDays == maxDays`; a range gap allows the next step anywhere inside it.
 public struct FertilizerGap: Equatable, Sendable {
     public let minDays: Int
-    public let maxDays: Int
+    /// Nil when only a minimum wait is specified.
+    public let maxDays: Int?
 
     public var isFixed: Bool { minDays == maxDays }
 }

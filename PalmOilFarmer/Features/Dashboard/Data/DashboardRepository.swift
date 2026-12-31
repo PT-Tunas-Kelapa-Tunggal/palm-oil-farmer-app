@@ -14,7 +14,13 @@ final class DashboardRepository: DashboardRepositoryProtocol {
         self.mapper = mapper
     }
 
-    var gardens: [DashboardGarden] { store.gardens.map { mapper.map($0) } }
+    var gardens: [DashboardGarden] {
+        if store.gardens.isEmpty && store.drafts.isEmpty {
+            return [mapper.map(DemoGarden.garden)]
+        }
+        return store.gardens.map { mapper.map($0) }
+    }
+
     var drafts: [DashboardDraft] { store.drafts.map { mapper.map($0) } }
 
     func refresh() async {

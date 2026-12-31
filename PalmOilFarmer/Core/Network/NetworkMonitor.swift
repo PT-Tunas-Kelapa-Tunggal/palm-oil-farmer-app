@@ -11,8 +11,8 @@ public final class NetworkMonitor: Sendable {
     public private(set) var isConnected: Bool = true
 
     #if DEBUG
-    /// Allows mocking network state in previews and tests.
-    public var isMockDisconnected: Bool = false {
+    /// Force either state in tests. Nil follows the actual network path.
+    public var mockConnectionStatus: Bool? {
         didSet {
             updateConnectionState(pathStatus: currentPathStatus)
         }
@@ -44,8 +44,8 @@ public final class NetworkMonitor: Sendable {
 
     private func updateConnectionState(pathStatus: NWPath.Status) {
         #if DEBUG
-        if isMockDisconnected {
-            isConnected = false
+        if let mockConnectionStatus {
+            isConnected = mockConnectionStatus
             return
         }
         #endif

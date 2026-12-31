@@ -4,16 +4,19 @@ import SwiftUI
 /// Sliced from Sketch: "Pemupukan / Peta Dosis Pupuk / Pembagian Area" -> "Area Picker"
 public struct FarmGreenIndexAreaPickerSheetView: View {
     public let selectedMode: FarmAreaDivisionMode
+    private let demoFarm: FarmGreenIndexItem?
     public var onSelectMode: ((FarmAreaDivisionMode) -> Void)?
     public var onClose: (() -> Void)?
 
 
     public init(
         selectedMode: FarmAreaDivisionMode = .perPohon,
+        demoFarm: FarmGreenIndexItem? = nil,
         onSelectMode: ((FarmAreaDivisionMode) -> Void)? = nil,
         onClose: (() -> Void)? = nil
     ) {
         self.selectedMode = selectedMode
+        self.demoFarm = demoFarm
         self.onSelectMode = onSelectMode
         self.onClose = onClose
     }
@@ -66,9 +69,13 @@ public struct FarmGreenIndexAreaPickerSheetView: View {
         return Button(action: { onSelectMode?(mode) }) {
             VStack(spacing: 10) {
                 // Thumbnail with selection ring
-                Image(imageName)
-                    .resizable()
-                    .scaledToFill()
+                Group {
+                    if let demoFarm {
+                        DemoOrthomosaicView(showsZones: mode == .perZona, treeMap: mode == .perPohon ? demoFarm : nil)
+                    } else {
+                        Image(imageName).resizable().scaledToFill()
+                    }
+                }
                     .frame(width: 140, height: 140)
                     .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                     .overlay(

@@ -38,7 +38,8 @@ public struct FarmGreenIndexView: View {
     private static func expandedDetent(for state: FarmGreenIndexSheetState) -> PresentationDetent {
         switch state {
         case .collapsed, .legend: legendDetent
-        case .detail, .areaPicker: detailDetent
+        case .detail: detailDetent
+        case .areaPicker: .height(300)
         }
     }
 
@@ -99,7 +100,7 @@ public struct FarmGreenIndexView: View {
                             viewModel.toggleSheet()
                         }
                     },
-                    onOpenAreaPicker: {
+                    onOpenAreaPicker: item.orthomosaic?.zoneBoundaryURL == nil ? nil : {
                         animateSheet {
                             viewModel.openAreaPicker()
                         }
@@ -204,8 +205,10 @@ public struct FarmGreenIndexView: View {
     private func sheetContent(_ item: FarmGreenIndexItem) -> some View {
         switch viewModel.sheetState {
         case .collapsed:
+            let zones = viewModel.selectedAreaDivision == .perZona ? item.orthomosaic?.zoneCount : nil
             FarmGreenIndexCollapsedPillView(
-                subtitle: "\(item.treesToPayAttentionCount) dari \(item.totalTrees) pohon perlu diperhatikan",
+                subtitle: zones.map { "\($0) zona · \(item.totalTrees) pohon" }
+                    ?? "\(item.treesToPayAttentionCount) dari \(item.totalTrees) pohon perlu diperhatikan",
                 onExpand: {
                     animateSheet {
                         viewModel.showLegend()
@@ -258,9 +261,11 @@ public struct FarmGreenIndexView: View {
             ScrollView {
                 FarmGreenIndexAreaPickerSheetView(
                     selectedMode: viewModel.selectedAreaDivision,
+                    demoFarm: item.id == DemoGarden.id.uuidString ? item : nil,
                     onSelectMode: { mode in
                         animateSheet {
                             viewModel.selectAreaDivision(mode)
+                            viewModel.collapseSheet()
                         }
                     },
                     onClose: {

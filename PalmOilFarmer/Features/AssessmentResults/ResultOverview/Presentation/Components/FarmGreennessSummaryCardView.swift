@@ -4,15 +4,18 @@ import SwiftUI
 public struct FarmGreennessSummaryCardView: View {
     public let title: String
     public let greenness: FarmGreennessSummary
+    private let showsDemoPhoto: Bool
     public var onTap: (() -> Void)?
 
     public init(
         title: String = "Hasil Pemantauan Drone",
         greenness: FarmGreennessSummary,
+        showsDemoPhoto: Bool = false,
         onTap: (() -> Void)? = nil
     ) {
         self.title = title
         self.greenness = greenness
+        self.showsDemoPhoto = showsDemoPhoto
         self.onTap = onTap
     }
 
@@ -22,7 +25,9 @@ public struct FarmGreennessSummaryCardView: View {
                 // Background Drone NDVI Map
                 Color.clear
                     .overlay {
-                        if let uiImage = UIImage(named: "DummyOrthomosaic") {
+                        if showsDemoPhoto {
+                            DemoOrthomosaicView()
+                        } else if let uiImage = UIImage(named: "DummyOrthomosaic") {
                             Image(uiImage: uiImage)
                                 .resizable()
                                 .scaledToFill()

@@ -36,6 +36,15 @@ public final class CloudKitFarmGreenIndexRepository: FarmGreenIndexRepositoryPro
             trees: trees
         )
 
+        return Self.makeItem(gardenId: gardenId, gardenName: reader.farmName().or("Kebun"),
+                             locationName: reader.farmAddress().or(""), mapData: mapData)
+    }
+
+    static func makeItem(
+        gardenId: String, gardenName: String, locationName: String, mapData: FarmOrthomosaicMapData
+    ) -> FarmGreenIndexItem {
+        let trees = mapData.trees
+        let imageSize = CGSize(width: mapData.imagePixelWidth, height: mapData.imagePixelHeight)
         let pins = trees.compactMap { tree -> TreePinItem? in
             guard let center = Self.center(of: tree.boundingBox),
                   imageSize.width > 0, imageSize.height > 0 else { return nil }
@@ -68,8 +77,8 @@ public final class CloudKitFarmGreenIndexRepository: FarmGreenIndexRepositoryPro
 
         return FarmGreenIndexItem(
             id: gardenId,
-            gardenName: reader.farmName().or("Kebun"),
-            locationName: reader.farmAddress().or(""),
+            gardenName: gardenName,
+            locationName: locationName,
             mapImageName: nil,
             totalTrees: totalTrees,
             treesToPayAttentionCount: treesToPayAttention,

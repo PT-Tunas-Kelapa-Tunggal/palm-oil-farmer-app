@@ -156,7 +156,8 @@ enum FertilizerScheduleTimeline {
         let closesOn: Date
         if let previousGiven, let gap = step.gapBefore {
             opensOn = adding(gap.minDays, to: previousGiven, calendar: calendar)
-            closesOn = adding(gap.maxDays, to: previousGiven, calendar: calendar)
+            closesOn = gap.maxDays.map { adding($0, to: previousGiven, calendar: calendar) }
+                ?? calendar.startOfDay(for: period.endDate)
         } else {
             opensOn = calendar.startOfDay(for: previousGiven ?? period.startDate)
             closesOn = calendar.startOfDay(for: period.endDate)

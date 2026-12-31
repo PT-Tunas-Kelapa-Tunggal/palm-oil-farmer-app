@@ -8,6 +8,7 @@ public struct FertilizingMapCanvasView: View {
     public let selectedZone: FertilizingZoneDetail?
     public let orthomosaic: FarmOrthomosaicMapData?
     public let hidesZoneLabels: Bool
+    public let showsUserLocation: Bool
     public let onSelectZone: (FertilizingZoneDetail) -> Void
 
     public init(
@@ -18,6 +19,7 @@ public struct FertilizingMapCanvasView: View {
         selectedZone: FertilizingZoneDetail?,
         orthomosaic: FarmOrthomosaicMapData? = nil,
         hidesZoneLabels: Bool = false,
+        showsUserLocation: Bool = true,
         onSelectZone: @escaping (FertilizingZoneDetail) -> Void
     ) {
         self.mode = mode
@@ -27,6 +29,7 @@ public struct FertilizingMapCanvasView: View {
         self.selectedZone = selectedZone
         self.orthomosaic = orthomosaic
         self.hidesZoneLabels = hidesZoneLabels
+        self.showsUserLocation = showsUserLocation
         self.onSelectZone = onSelectZone
     }
 
@@ -41,6 +44,7 @@ public struct FertilizingMapCanvasView: View {
                         zones: zones,
                         mode: mode,
                         hidesZoneLabels: hidesZoneLabels,
+                        showsUserLocation: showsUserLocation,
                         wholeFarmDoseText: selectedFertilizerTotalDose,
                         selectedZone: selectedZone,
                         onSelectZone: onSelectZone

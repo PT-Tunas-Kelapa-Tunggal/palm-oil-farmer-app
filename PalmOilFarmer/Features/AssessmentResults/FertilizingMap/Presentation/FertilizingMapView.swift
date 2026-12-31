@@ -92,6 +92,7 @@ public struct FertilizingMapView: View {
                     selectedZone: viewModel.selectedZone,
                     orthomosaic: item.orthomosaic,
                     hidesZoneLabels: true,
+                    showsUserLocation: item.gardenUUID != DemoGarden.id,
                     onSelectZone: { zone in
                         viewModel.selectZone(zone)
                     }
@@ -137,7 +138,7 @@ public struct FertilizingMapView: View {
                             )
                         }
 
-                        if hasZoneSpecificDoses(item) {
+                        if item.hasZoneSpecificDoses {
                             Button {
                                 if let map = item.orthomosaic, !map.zones.isEmpty,
                                    gardenForSpreader(item) != nil {
@@ -193,7 +194,7 @@ public struct FertilizingMapView: View {
         .toolbarVisibility(.hidden, for: .navigationBar)
         .fullScreenCover(isPresented: $showsSpreader) {
             if let item = viewModel.item, let garden = gardenForSpreader(item) {
-                SpreaderModeView(garden: garden, fertilizingMap: item)
+                SpreaderModeView(garden: garden, fertilizingMap: item, demoZoneID: viewModel.selectedZone?.id)
             }
         }
         .alert("Mode Pemupukan", isPresented: Binding(
@@ -253,11 +254,6 @@ public struct FertilizingMapView: View {
 
     private func fertilizerSheetHeight(for itemCount: Int) -> CGFloat {
         min(CGFloat(100 + max(itemCount, 1) * 55), 650)
-    }
-
-    private func hasZoneSpecificDoses(_ item: FertilizingMapItem) -> Bool {
-        item.selectedFertilizer.defaultDivision == .perZona
-            && item.zones.filter { $0.doseKg > 0 }.count > 1
     }
 
     private func gardenForSpreader(_ item: FertilizingMapItem) -> Garden? {

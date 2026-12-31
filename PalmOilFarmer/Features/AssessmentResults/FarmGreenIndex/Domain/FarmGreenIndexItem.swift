@@ -107,6 +107,7 @@ public struct FarmMapCoordinate: Equatable, Sendable {
 /// CloudKit analysis data positioned in the orthomosaic's pixel coordinate space.
 public struct FarmOrthomosaicMapData: Equatable, Sendable {
     public let imageURL: URL?
+    public let zoneBoundaryURL: URL?
     public let imagePixelWidth: Int
     public let imagePixelHeight: Int
     public let farmBoundary: [FarmMapCoordinate]
@@ -120,6 +121,7 @@ public struct FarmOrthomosaicMapData: Equatable, Sendable {
 
     public init(
         imageURL: URL?,
+        zoneBoundaryURL: URL? = nil,
         imagePixelWidth: Int,
         imagePixelHeight: Int,
         farmBoundary: [FarmMapCoordinate],
@@ -127,6 +129,7 @@ public struct FarmOrthomosaicMapData: Equatable, Sendable {
         trees: [TreeIdentificationItem]
     ) {
         self.imageURL = imageURL
+        self.zoneBoundaryURL = zoneBoundaryURL
         self.imagePixelWidth = imagePixelWidth
         self.imagePixelHeight = imagePixelHeight
         self.farmBoundary = farmBoundary

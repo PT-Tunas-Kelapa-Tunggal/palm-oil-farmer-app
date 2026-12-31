@@ -57,30 +57,27 @@ public final class CloudKitFarmerReviewRepository: FarmerReviewRepository, @unch
     }
 
     public func fetchMyRequests() async throws -> [PlantationReviewRequest] {
+        let container = CKContainer(identifier: containerIdentifier)
+        if try await container.accountStatus() == .noAccount { return [] }
+        let userID = try await container.userRecordID()
+        // The public database may expose records from other accounts. The shared schema
+        // doesn't index createdBy, so check metadata before fetching any garden payloads.
         let query = CKQuery(recordType: RecordKeys.recordType, predicate: NSPredicate(value: true))
-
-        let (firstPage, firstCursor) = try await database.records(
-            matching: query,
-            inZoneWith: nil,
-            desiredKeys: nil,
-            resultsLimit: 100
-        )
-
-        var records = firstPage
-        var cursor = firstCursor
-        while let nextCursor = cursor {
-            let (nextPage, nextCursor) = try await database.records(
-                continuingMatchFrom: nextCursor,
-                desiredKeys: nil,
-                resultsLimit: 100
-            )
-            records.append(contentsOf: nextPage)
-            cursor = nextCursor
+        var page = try await database.records(matching: query, desiredKeys: [], resultsLimit: 100)
+        var records: [CKRecord] = []
+        while true {
+            let ids = page.matchResults.compactMap { id, result in
+                (try? result.get().creatorUserRecordID) == userID ? id : nil
+            }
+            if !ids.isEmpty {
+                let owned = try await database.records(for: ids)
+                records += ids.compactMap { try? owned[$0]?.get() }
+            }
+            guard let cursor = page.queryCursor else { break }
+            page = try await database.records(continuingMatchFrom: cursor, desiredKeys: [], resultsLimit: 100)
         }
 
-        return records.compactMap { result in
-            guard let record = try? result.1.get() else { return nil }
-
+        return records.compactMap { record in
             // Current records use the shared CloudKit contract. Older app records
             // may also have UUID record names, so identify them by their fields first.
             if record[RecordKeys.iOSOwned.farmName] != nil,

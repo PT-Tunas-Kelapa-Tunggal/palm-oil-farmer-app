@@ -34,7 +34,7 @@ struct GardenProfileSummaryView: View {
                     GardenProfileSectionHeader(title: "Pupuk yang Diberikan", message: "Pupuk dan dosis pada pemupukan terakhir.")
                     ForEach(garden.fertilizerRecords ?? []) { record in FertilizerSummaryCard(record: record) }
                 }
-                Text("Data ini berasal dari isian Anda. Rekomendasi pupuk akan tersedia setelah kebun ditinjau.")
+                Text(garden.isDemo ? "Riwayat pupuk berasal dari analisis drone. Data panen tidak tersedia." : "Data ini berasal dari isian Anda. Rekomendasi pupuk akan tersedia setelah kebun ditinjau.")
                     .font(.footnote).foregroundStyle(KropsTheme.labelSecondary)
             }
             .padding(.horizontal, 16).padding(.top, 20).padding(.bottom, 34)
@@ -45,7 +45,7 @@ struct GardenProfileSummaryView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button("Ubah", action: onEdit)
+                if !garden.isDemo { Button("Ubah", action: onEdit) }
             }
         }
         .toolbar(.visible, for: .navigationBar)

@@ -46,7 +46,9 @@ struct OrthomosaicMapKitView: UIViewRepresentable {
         private var lastShowsTrees = false
         private var lastSelectedCategory: TreeConditionCategory?
         private var selectedPinID: String?
-        private var cachedImage: CGImage?
+        private var imageTask: Task<Void, Never>?
+        private let imageLoader = LayerLoader()
+        private var activeOverlayURL: URL?
         private var zoneOverlays: [MKPolygon] = []
         private var treeOverlays: [MKPolygon] = []
         private var treeOverlayPins: [ObjectIdentifier: TreePinItem] = [:]
@@ -88,6 +90,9 @@ struct OrthomosaicMapKitView: UIViewRepresentable {
             let modeChanged = lastShowsZones != showsZones || lastShowsTrees != showsTrees
             let previousCategory = lastSelectedCategory
             let categoryChanged = previousCategory != selectedCategory
+            // Per Pohon always draws the interactive detection boxes on the original photo.
+            let overlayURL = showsZones ? data.zoneBoundaryURL : nil
+            let layerChanged = overlayURL != activeOverlayURL
             let previousSelectedPinID = selectedPinID
             let selectionChanged = previousSelectedPinID != selectedPin?.id
             selectedPinID = selectedPin?.id
@@ -98,7 +103,9 @@ struct OrthomosaicMapKitView: UIViewRepresentable {
             lastShowsTrees = showsTrees
             lastSelectedCategory = selectedCategory
 
-            if dataChanged || pinsChanged {
+            if dataChanged || pinsChanged || layerChanged {
+                activeOverlayURL = overlayURL
+                imageTask?.cancel()
                 mapView.removeOverlays(mapView.overlays)
                 mapView.removeAnnotations(mapView.annotations)
                 zoneOverlays.removeAll()
@@ -112,11 +119,18 @@ struct OrthomosaicMapKitView: UIViewRepresentable {
                       let mapRect = Self.mapRect(for: data.farmBoundary),
                       let imageMapRect = Self.imageRect(for: data, inside: mapRect) else { return }
 
-                if dataChanged {
-                    cachedImage = Self.downsampledImage(at: imageURL, maxPixelSize: 4_096)
-                }
-                if let cachedImage {
-                    mapView.addOverlay(OrthomosaicImageOverlay(image: cachedImage, boundingMapRect: imageMapRect), level: .aboveLabels)
+                // Decode one layer off the main thread. Discard an outdated result on rapid mode changes.
+                imageTask = Task { [weak self, weak mapView, imageLoader] in
+                    let (image, mask) = await imageLoader.load(
+                        url: overlayURL ?? imageURL, maskURL: overlayURL != nil ? imageURL : nil
+                    )
+                    guard !Task.isCancelled, let self, let mapView else { return }
+                    if let image {
+                        let overlay = OrthomosaicImageOverlay(image: image, mask: mask, boundingMapRect: imageMapRect)
+                        mapView.addOverlay(overlay, level: .aboveRoads)
+                    } else if overlayURL != nil {
+                        mapView.addOverlays(self.zoneOverlays, level: .aboveLabels)
+                    }
                 }
 
                 zoneOverlays = data.zones.compactMap { zone in
@@ -134,16 +148,18 @@ struct OrthomosaicMapKitView: UIViewRepresentable {
 
                 if dataChanged {
                     mapView.setVisibleMapRect(
-                        mapRect,
-                        edgePadding: UIEdgeInsets(top: 130, left: 24, bottom: 300, right: 24),
+                        imageMapRect,
+                        edgePadding: UIEdgeInsets(top: 110, left: 12, bottom: 136, right: 12),
                         animated: false
                     )
                 }
             }
 
-            if dataChanged || pinsChanged || modeChanged {
+            if dataChanged || pinsChanged || modeChanged || layerChanged {
                 mapView.removeOverlays(mapView.overlays.filter { $0 is MKPolygon })
                 mapView.removeAnnotations(mapView.annotations.filter { $0 is FarmZoneAnnotation })
+                // The operator's zone image already includes the separators.
+                if overlayURL != nil { return }
                 if showsZones {
                     mapView.addOverlays(zoneOverlays, level: .aboveLabels)
                 }
@@ -262,17 +278,6 @@ struct OrthomosaicMapKitView: UIViewRepresentable {
             return MKMapRect(x: bounds.minX, y: bounds.midY - height / 2, width: bounds.width, height: height)
         }
 
-        private static func downsampledImage(at url: URL, maxPixelSize: Int) -> CGImage? {
-            guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
-            let options: [CFString: Any] = [
-                kCGImageSourceCreateThumbnailFromImageAlways: true,
-                kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
-                kCGImageSourceShouldCacheImmediately: true
-            ]
-            return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)?
-                .removingBlackNoData()
-        }
-
         private static func center(of points: [PixelPoint]) -> PixelPoint? {
             guard let minX = points.map(\.x).min(), let maxX = points.map(\.x).max(),
                   let minY = points.map(\.y).min(), let maxY = points.map(\.y).max() else { return nil }
@@ -308,13 +313,37 @@ struct OrthomosaicMapKitView: UIViewRepresentable {
     }
 }
 
+/// Serialize decodes so switching layers cannot allocate several large bitmaps at once.
+private actor LayerLoader {
+    func load(url: URL, maskURL: URL?) -> (CGImage?, CGImage?) {
+        guard !Task.isCancelled else { return (nil, nil) }
+        let image = downsampledImage(at: url, maxPixelSize: 4_096)
+        // The operator's white separators extend into black pixels outside the flight footprint.
+        guard let maskURL, !Task.isCancelled else { return (image, nil) }
+        return (image, downsampledImage(at: maskURL, maxPixelSize: 1_024))
+    }
+
+    private func downsampledImage(at url: URL, maxPixelSize: Int) -> CGImage? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
+            kCGImageSourceShouldCacheImmediately: true
+        ]
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)?
+            .removingBlackNoData()
+    }
+}
+
 private final class OrthomosaicImageOverlay: NSObject, MKOverlay {
     let coordinate: CLLocationCoordinate2D
     let boundingMapRect: MKMapRect
     let image: CGImage
+    let mask: CGImage?
 
-    init(image: CGImage, boundingMapRect: MKMapRect) {
+    init(image: CGImage, mask: CGImage?, boundingMapRect: MKMapRect) {
         self.image = image
+        self.mask = mask
         self.boundingMapRect = boundingMapRect
         coordinate = MKMapPoint(x: boundingMapRect.midX, y: boundingMapRect.midY).coordinate
     }
@@ -336,6 +365,7 @@ private final class OrthomosaicImageRenderer: MKOverlayRenderer {
         // the top-left-origin pixels used by the orthomosaic and its JSON boxes.
         context.translateBy(x: 0, y: imageRect.minY + imageRect.maxY)
         context.scaleBy(x: 1, y: -1)
+        if let mask = imageOverlay.mask { context.clip(to: imageRect, mask: mask) }
         context.draw(imageOverlay.image, in: imageRect)
         context.restoreGState()
     }

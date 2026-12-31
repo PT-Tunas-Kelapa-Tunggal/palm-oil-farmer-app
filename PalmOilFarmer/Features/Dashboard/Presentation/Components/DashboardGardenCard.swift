@@ -24,6 +24,16 @@ struct DashboardGardenCard: View {
             VStack(spacing: 0) {
                 GardenMapView(boundary: mapBoundary, referenceImage: referenceImage)
                     .frame(height: 200)
+                    .overlay(alignment: .topLeading) {
+                        if garden.id == DemoGarden.id {
+                            Text("Demo")
+                                .font(.subheadline.bold())
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 12).padding(.vertical, 6)
+                                .background(.black.opacity(0.7), in: Capsule())
+                                .padding(12)
+                        }
+                    }
                     .clipShape(RoundedRectangle(cornerRadius: 12))
                 VStack(alignment: .leading, spacing: 8) {
                     Text(garden.name).font(.title.bold())
@@ -42,7 +52,7 @@ struct DashboardGardenCard: View {
                         }.frame(maxWidth: .infinity, alignment: .leading)
                     }.font(.footnote)
                 }.frame(minHeight: 82).padding(10)
-                if fertilizerSchedule == nil && !isLoading {
+                if fertilizerSchedule == nil && (!isLoading || garden.id == DemoGarden.id) {
                     VStack(spacing: 0) {
                         Divider()
                         DashboardGardenStageLabel(stage: garden.stage, visitDate: garden.visitDate)

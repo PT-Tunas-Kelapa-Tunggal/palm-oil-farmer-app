@@ -13,7 +13,8 @@ struct SpreaderModeView: View {
 
     /// Zone the farmer stands in, from GPS only. nil until a precise fix lands inside a zone.
     @State private var currentZoneID: Int?
-    @State private var spreader = SpreaderBLEManager()
+    @State private var spreader: any SpreaderSession
+    private var demoZoneID: Int?
     @State private var location = WaypointLocationSession()
     @State private var camera: MapCameraPosition = .automatic
     @State private var followsUser = false
@@ -29,17 +30,19 @@ struct SpreaderModeView: View {
 
     init(garden: Garden, zones: [WaypointZone], plans: [Int: SpreaderZonePlan]? = nil) {
         self.garden = garden
+        _spreader = State(initialValue: garden.isDemo ? DemoSpreaderSession() : SpreaderBLEManager())
         self.zones = zones
         isAssessmentFlow = false
         assessmentMap = nil
         self.plans = plans ?? SpreaderZonePlan.sample(for: zones)
     }
 
-    init(garden: Garden, fertilizingMap: FertilizingMapItem) {
+    init(garden: Garden, fertilizingMap: FertilizingMapItem, demoZoneID: Int? = nil) {
         let assessment = SpreaderAssessmentZones.make(from: fertilizingMap)
         self.init(garden: garden, zones: assessment.zones, plans: assessment.plans)
         isAssessmentFlow = true
         assessmentMap = fertilizingMap.orthomosaic
+        self.demoZoneID = demoZoneID ?? assessment.zones.first?.id
     }
 
     private var customPlans: [Int: SpreaderZonePlan] {
@@ -47,7 +50,9 @@ struct SpreaderModeView: View {
     }
 
     private var activeZoneID: Int? {
-        selectedTab == .custom ? selectedCustomZoneID : currentZoneID
+        if selectedTab == .custom { return selectedCustomZoneID }
+        if spreader.isDemo { return spreader.connection == .ready ? demoZoneID : nil }
+        return currentZoneID
     }
 
     private var activePlans: [Int: SpreaderZonePlan] {
@@ -70,7 +75,7 @@ struct SpreaderModeView: View {
                 SpreaderModeMapView(
                     garden: garden, zones: zones,
                     assessmentMap: assessmentMap,
-                    currentZoneID: currentZoneID,
+                    currentZoneID: activeZoneID,
                     tab: selectedTab,
                     customZones: customZones,
                     selectedCustomZoneID: selectedCustomZoneID,
@@ -116,7 +121,7 @@ struct SpreaderModeView: View {
         .background(SpreaderPalette.panel.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
-        .task { await location.run() }
+        .task { if !spreader.isDemo { await location.run() } }
         .onDisappear { spreader.disconnect() }
         .onChange(of: location.location?.timestamp) { _, _ in followLocation() }
         .onChange(of: spreader.lastFinished) { _, finished in count(finished) }
@@ -283,7 +288,7 @@ struct SpreaderModeView: View {
 
 /// Converts the same orthomosaic pixel polygons shown on the dose map to MapKit coordinates.
 /// This keeps zone IDs and displayed amounts consistent when entering Mode Pemupukan.
-private enum SpreaderAssessmentZones {
+enum SpreaderAssessmentZones {
     static func make(from item: FertilizingMapItem) -> (zones: [WaypointZone], plans: [Int: SpreaderZonePlan]) {
         guard let map = item.orthomosaic,
               map.imagePixelWidth > 0, map.imagePixelHeight > 0 else { return ([], [:]) }

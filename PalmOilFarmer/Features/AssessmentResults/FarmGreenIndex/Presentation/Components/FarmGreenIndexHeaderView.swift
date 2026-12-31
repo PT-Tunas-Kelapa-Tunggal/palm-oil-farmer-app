@@ -54,10 +54,19 @@ public struct FarmGreenIndexHeaderView: View {
 
             Spacer()
 
-            // Same width as the back button, so the title stays centred.
-            Color.clear
-                .frame(width: 44, height: 44)
-                .accessibilityHidden(true)
+            if let onOpenAreaPicker {
+                Button(action: onOpenAreaPicker) {
+                    Image(systemName: "square.3.layers.3d")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(KropsTheme.labelPrimary)
+                        .frame(width: 44, height: 44)
+                }
+                .buttonStyle(.plain)
+                .glassEffect(.regular.interactive(), in: Circle())
+                .accessibilityLabel("Pilih peta per pohon atau per zona")
+            } else {
+                Color.clear.frame(width: 44, height: 44).accessibilityHidden(true)
+            }
         }
         .padding(.horizontal, 16)
         .padding(.top, 8)
